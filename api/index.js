@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_HISTORY_MESSAGE_CHARS = 1200;
@@ -204,10 +206,21 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  const expected = process.env.ALICE_WEBHOOK_TOKEN;
+  const supplied = req.query?.token;
+  if (!expected || expected.length < 32) {
+    return res.status(503).json({ error: "Webhook authentication not configured" });
+  }
+  const a = Buffer.from(typeof supplied === "string" ? supplied : "");
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
   const startedAt = Date.now();
   const remainingMs = () => TOTAL_RESPONSE_BUDGET_MS - (Date.now() - startedAt);
   const body = req.body && typeof req.body === "object" ? req.body : {};
-  const text = String(body?.request?.command || body?.request?.original_utterance || "").trim();
+  const text = String(body?.request?.command || body?.request?.original_utterance || "").trim().slice(0, MAX_HISTORY_MESSAGE_CHARS);
   const oldHistory = safeHistory(body?.state?.session?.history);
 
   if (!text) {

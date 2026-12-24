@@ -27,6 +27,7 @@ def main():
     args = parser.parse_args()
     memory = Memory(args.memory, enabled=args.memory is not None)
     messages = [{"role": "system", "content": "Ты H1R0 Jarvis. Отвечай по-русски. Не утверждай, что выполнил действия, если не выполнял их."}]
+    gaming = False
     try:
         models = request("/api/tags").get("models", [])
         if not any(m.get("name") == args.model for m in models):
@@ -36,6 +37,14 @@ def main():
             prompt = input("Вы: ").strip()
             if prompt in ("/exit", "/quit"):
                 return 0
+            if prompt == "/gaming on":
+                gaming = True
+                print("Gaming mode: inference paused")
+                continue
+            if prompt == "/gaming off":
+                gaming = False
+                print("Gaming mode disabled")
+                continue
             if prompt.startswith("/remember "):
                 print("Saved" if memory.add(prompt[10:]) else "Memory disabled")
                 continue
@@ -47,6 +56,9 @@ def main():
                     memory.clear()
                 continue
             if not prompt:
+                continue
+            if gaming:
+                print("Inference paused; use /gaming off")
                 continue
             pending = messages + [{"role": "user", "content": prompt}]
             answer = chat(args.model, pending)

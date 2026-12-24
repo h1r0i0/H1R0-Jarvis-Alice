@@ -1,6 +1,8 @@
 """P0 local prototype; no cloud calls or automatic tool execution."""
 import argparse
 import sys
+import subprocess
+from local_jarvis.speech import speak
 import json
 import urllib.request
 import urllib.error
@@ -34,6 +36,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument("--memory", type=Path, default=None, help="Explicit opt-in SQLite path")
+    parser.add_argument("--speak", action="store_true")
     args = parser.parse_args()
     memory = Memory(args.memory, enabled=args.memory is not None)
     messages = [{"role": "system", "content": "Ты H1R0 Jarvis. Отвечай по-русски. Не утверждай, что выполнил действия, если не выполнял их."}]
@@ -73,6 +76,11 @@ def main():
             pending = messages + [{"role": "user", "content": prompt}]
             answer = chat(args.model, pending)
             print("Jarvis:", answer)
+            if args.speak:
+                try:
+                    speak(answer[:4000], enabled=True)
+                except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+                    print("Speech unavailable:", exc)
             messages = (pending + [{"role": "assistant", "content": answer}])
             messages = messages[:1] + messages[1:][-12:]
     except (EOFError, KeyboardInterrupt):

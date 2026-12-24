@@ -1,5 +1,6 @@
 """P0 local prototype; no cloud calls or automatic tool execution."""
 import argparse
+import sys
 import json
 import urllib.request
 import urllib.error
@@ -21,6 +22,9 @@ def chat(model, messages):
                                   "stream": False, "keep_alive": 0})["message"]["content"]
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(errors='backslashreplace')
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument("--memory", type=Path, default=None, help="Explicit opt-in SQLite path")

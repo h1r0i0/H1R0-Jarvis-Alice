@@ -23,11 +23,21 @@ def request(path, payload=None):
                                  headers={"Content-Type": "application/json"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     with opener.open(req, timeout=180) as response:
-        return json.load(response)
+        raw = response.read(8 * 1024 * 1024 + 1)
+        if len(raw) > 8 * 1024 * 1024:
+            raise ValueError('Local response too large')
+        result = json.loads(raw)
+        if not isinstance(result, dict):
+            raise ValueError('Invalid local response')
+        return result
 
 def chat(model, messages):
-    return request("/api/chat", {"model": model, "messages": messages,
-                                  "stream": False, "keep_alive": 0})["message"]["content"]
+    result = request("/api/chat", {"model": model, "messages": messages,
+                                  "stream": False, "keep_alive": 0})
+    message = result.get("message")
+    if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+        raise ValueError("Invalid chat response")
+    return message["content"]
 
 def main():
     for stream in (sys.stdout, sys.stderr):

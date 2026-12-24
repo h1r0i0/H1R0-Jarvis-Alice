@@ -9,11 +9,17 @@ from local_jarvis.memory import Memory
 
 BASE = "http://127.0.0.1:11434"
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 def request(path, payload=None):
+    if path not in ('/api/tags', '/api/chat'):
+        raise ValueError('Unsupported local endpoint')
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(BASE + path, data=data,
                                  headers={"Content-Type": "application/json"})
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     with opener.open(req, timeout=180) as response:
         return json.load(response)
 

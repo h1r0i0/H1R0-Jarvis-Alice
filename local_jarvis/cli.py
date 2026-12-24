@@ -3,6 +3,8 @@ import argparse
 import json
 import urllib.request
 import urllib.error
+from pathlib import Path
+from local_jarvis.memory import Memory
 
 BASE = "http://127.0.0.1:11434"
 
@@ -21,7 +23,9 @@ def chat(model, messages):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen3.5:9b")
+    parser.add_argument("--memory", type=Path, default=None, help="Explicit opt-in SQLite path")
     args = parser.parse_args()
+    memory = Memory(args.memory, enabled=args.memory is not None)
     messages = [{"role": "system", "content": "Ты H1R0 Jarvis. Отвечай по-русски. Не утверждай, что выполнил действия, если не выполнял их."}]
     try:
         models = request("/api/tags").get("models", [])
@@ -32,6 +36,16 @@ def main():
             prompt = input("Вы: ").strip()
             if prompt in ("/exit", "/quit"):
                 return 0
+            if prompt.startswith("/remember "):
+                print("Saved" if memory.add(prompt[10:]) else "Memory disabled")
+                continue
+            if prompt == "/memories":
+                print("\n".join(memory.recent()))
+                continue
+            if prompt == "/forget-all":
+                if input("Type DELETE to clear memory: ") == "DELETE":
+                    memory.clear()
+                continue
             if not prompt:
                 continue
             pending = messages + [{"role": "user", "content": prompt}]

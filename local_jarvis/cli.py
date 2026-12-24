@@ -1,0 +1,49 @@
+"""P0 local prototype; no cloud calls or automatic tool execution."""
+import argparse
+import json
+import urllib.request
+import urllib.error
+
+BASE = "http://127.0.0.1:11434"
+
+def request(path, payload=None):
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(BASE + path, data=data,
+                                 headers={"Content-Type": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=180) as response:
+        return json.load(response)
+
+def chat(model, messages):
+    return request("/api/chat", {"model": model, "messages": messages,
+                                  "stream": False, "keep_alive": 0})["message"]["content"]
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default="qwen3.5:9b")
+    args = parser.parse_args()
+    messages = [{"role": "system", "content": "Ты H1R0 Jarvis. Отвечай по-русски. Не утверждай, что выполнил действия, если не выполнял их."}]
+    try:
+        models = request("/api/tags").get("models", [])
+        if not any(m.get("name") == args.model for m in models):
+            print("Модель не установлена. Установите её через Ollama:", args.model)
+            return 1
+        while True:
+            prompt = input("Вы: ").strip()
+            if prompt in ("/exit", "/quit"):
+                return 0
+            if not prompt:
+                continue
+            pending = messages + [{"role": "user", "content": prompt}]
+            answer = chat(args.model, pending)
+            print("Jarvis:", answer)
+            messages = (pending + [{"role": "assistant", "content": answer}])
+            messages = messages[:1] + messages[1:][-12:]
+    except (EOFError, KeyboardInterrupt):
+        return 0
+    except (OSError, ValueError, KeyError) as exc:
+        print("Ошибка локального Ollama:", exc)
+        return 1
+
+if __name__ == "__main__":
+    raise SystemExit(main())
